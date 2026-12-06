@@ -1,58 +1,60 @@
 package com.example.vindicaapp.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+private val light = lightColorScheme(
+    primary = CarbonBlack,
+    onPrimary = Porcelain,
+    primaryContainer = PalmLeaf,
+    onPrimaryContainer = Onyx,
+    secondary = CarbonBlack,
+    onSecondary = Porcelain,
+    secondaryContainer = Beige,
+    onSecondaryContainer = Onyx,
+    background = Porcelain,
+    onBackground = Onyx,
+    surface = Porcelain,
+    onSurface = CarbonBlack,
+    onSurfaceVariant = CarbonBlack,
+    surfaceVariant = Beige,
+    surfaceContainer = Beige,
+    surfaceTint = CarbonBlack,
+    outline = PalmLeaf,
+    outlineVariant = PalmLeaf,
+    inverseSurface = CarbonBlack,
+    inverseOnSurface = Porcelain,
+    inversePrimary = Beige
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+private val dark = darkColorScheme(
+    primary = Beige,
+    onPrimary = Onyx,
+    primaryContainer = PalmLeaf,
+    onPrimaryContainer = Onyx,
+    secondary = PalmLeaf,
+    onSecondary = Onyx,
+    secondaryContainer = CarbonBlack,
+    onSecondaryContainer = Porcelain,
+    background = Onyx,
+    onBackground = Porcelain,
+    surface = Onyx,
+    onSurface = Porcelain,
+    onSurfaceVariant = Beige,
+    surfaceVariant = CarbonBlack,
+    surfaceContainer = CarbonBlack,
+    surfaceTint = Beige,
+    outline = PalmLeaf,
+    outlineVariant = PalmLeaf,
+    inverseSurface = Porcelain,
+    inverseOnSurface = CarbonBlack,
+    inversePrimary = CarbonBlack
 )
 
 @Composable
-fun VindicaAPPTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+fun VindicaAPPTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (darkTheme) dark else light, typography = Typography, content = content)
 }

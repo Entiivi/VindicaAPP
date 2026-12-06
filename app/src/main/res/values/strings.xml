@@ -1,3 +1,10 @@
 <resources>
-    <string name="app_name">VindicaAPP</string>
+    <string name="app_name">Vindica</string>
+    <string name="back">Atgal</string>
+    <string name="settings">Nustatymai</string>
+    <string name="records">Įrašai</string>
+    <string name="monthly">Mėnesinės operacijos</string>
+    <string name="annual">Metiniai rezultatai</string>
+    <string name="archive">Išsaugoti įrašai</string>
+    <string name="save_session">Saugoti sesijos rezultatus</string>
 </resources>

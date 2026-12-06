@@ -4,44 +4,29 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.vindicaapp.ui.theme.VindicaAPPTheme
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.room.Room
+import com.example.vindicaapp.app.VindicaApp
+import com.example.vindicaapp.app.VindicaModel
+import com.example.vindicaapp.data.LedgerRepository
+import com.example.vindicaapp.data.VindicaDatabase
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            VindicaAPPTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
-                }
+        val context = applicationContext
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                val database = Room.databaseBuilder(context, VindicaDatabase::class.java, "vindica.db").build()
+                val repository = LedgerRepository(database, context.contentResolver, File(context.noBackupFilesDir, "statements"))
+                return VindicaModel(context, repository) as T
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    VindicaAPPTheme {
-        Greeting("Android")
+        val model = ViewModelProvider(this, factory)[VindicaModel::class.java]
+        setContent { VindicaApp(model) }
     }
 }
