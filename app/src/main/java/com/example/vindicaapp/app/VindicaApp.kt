@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -122,7 +124,10 @@ fun VindicaApp(model: VindicaModel) {
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("VINDICA", style = MaterialTheme.typography.titleLarge, letterSpacing = 3.sp)
                     if (stack.size > 1) TextButton(onClick = ::back, enabled = !busy || target != "import") { Text(stringResource(R.string.back)) }
-                    else TextButton(onClick = { push("settings") }) { Text(stringResource(R.string.settings)) }
+                    else TextButton(
+                        onClick = { push("settings") },
+                        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
+                    ) { Text(stringResource(R.string.settings)) }
                 }
                 HorizontalDivider()
                 screenState.SaveableStateProvider(route) {
