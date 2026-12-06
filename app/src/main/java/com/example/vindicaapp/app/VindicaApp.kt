@@ -1,16 +1,21 @@
 package com.example.vindicaapp.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -53,6 +58,7 @@ import com.example.vindicaapp.ui.Action
 import com.example.vindicaapp.ui.Choice
 import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Line
+import com.example.vindicaapp.ui.Note
 import com.example.vindicaapp.ui.Screen
 import com.example.vindicaapp.ui.theme.VindicaAPPTheme
 import java.time.Year
@@ -121,7 +127,7 @@ fun VindicaApp(model: VindicaModel) {
                 HorizontalDivider()
                 screenState.SaveableStateProvider(route) {
                     when (target) {
-                        "home" -> Home(ledger.entries.isNotEmpty() && !busy, ::push) {
+                        "home" -> Home(ledger, busy, ::push) {
                             model.save { push("saved/${it}") }
                         }
                         "records" -> Records(ledger, ::push)
@@ -230,19 +236,56 @@ private fun MonthEntries(entries: List<Entry>, period: String, kind: String, cur
 }
 
 @Composable
-private fun Home(canSave: Boolean, navigate: (String) -> Unit, save: () -> Unit) {
+private fun Home(ledger: LedgerState, busy: Boolean, navigate: (String) -> Unit, save: () -> Unit) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     Screen {
-        item { Action(stringResource(R.string.records)) { navigate("records") } }
-        item { Action(stringResource(R.string.monthly)) { navigate("months") } }
-        item { Action(stringResource(R.string.annual)) { navigate("years") } }
-        item { Action(stringResource(R.string.archive)) { navigate("archive") } }
-        item { HorizontalDivider(Modifier.padding(top = 24.dp)) }
-        item { Action(stringResource(R.string.save_session), canSave) { confirm = true } }
+        item {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(26.dp))
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Note("Finansų apžvalga")
+                if (!ledger.loading) {
+                    Text("Operacijos · ${ledger.entries.size}", style = MaterialTheme.typography.headlineSmall)
+                }
+                Button(
+                    onClick = { navigate("import") }, modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy, shape = RoundedCornerShape(24.dp)
+                ) { Text("Importuoti banko išrašą") }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HomeTile(stringResource(R.string.records), "Banko išrašai", Modifier.weight(1f)) { navigate("records") }
+                HomeTile(stringResource(R.string.monthly), "Pajamos ir išlaidos", Modifier.weight(1f)) { navigate("months") }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HomeTile(stringResource(R.string.annual), "Diagramos ir įžvalgos", Modifier.weight(1f)) { navigate("years") }
+                HomeTile(stringResource(R.string.archive), "Sesijų kopijos", Modifier.weight(1f)) { navigate("archive") }
+            }
+        }
+        item { Action(stringResource(R.string.save_session), ledger.entries.isNotEmpty() && !busy) { confirm = true } }
     }
     if (confirm) {
         Confirm("Saugoti sesijos rezultatus", "Bus išsaugotos importuotos operacijos, pradiniai failai ir dabartinės ataskaitos.",
             "Išsaugoti", "Atšaukti", dismiss = { confirm = false }, accept = { confirm = false; save() })
+    }
+}
+
+@Composable
+private fun HomeTile(title: String, detail: String, modifier: Modifier, open: () -> Unit) {
+    Surface(
+        onClick = open, modifier = modifier.heightIn(min = 112.dp),
+        shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Note(detail)
+        }
     }
 }
 

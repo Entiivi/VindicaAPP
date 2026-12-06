@@ -7,3 +7,4 @@ internal val Beige = Color(0xFFE4E6C3)
 internal val PalmLeaf = Color(0xFF899878)
 internal val CarbonBlack = Color(0xFF222725)
 internal val Onyx = Color(0xFF121113)
+

@@ -7,8 +7,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
 private val light = lightColorScheme(
-    primary = CarbonBlack,
-    onPrimary = Porcelain,
+    primary = PalmLeaf,
+    onPrimary = Onyx,
     primaryContainer = PalmLeaf,
     onPrimaryContainer = Onyx,
     secondary = CarbonBlack,
@@ -31,7 +31,7 @@ private val light = lightColorScheme(
 )
 
 private val dark = darkColorScheme(
-    primary = Beige,
+    primary = PalmLeaf,
     onPrimary = Onyx,
     primaryContainer = PalmLeaf,
     onPrimaryContainer = Onyx,
@@ -46,7 +46,7 @@ private val dark = darkColorScheme(
     onSurfaceVariant = Beige,
     surfaceVariant = CarbonBlack,
     surfaceContainer = CarbonBlack,
-    surfaceTint = Beige,
+    surfaceTint = PalmLeaf,
     outline = PalmLeaf,
     outlineVariant = PalmLeaf,
     inverseSurface = Porcelain,

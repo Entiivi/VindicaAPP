@@ -1,7 +1,7 @@
 package com.example.vindicaapp.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +27,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -49,7 +51,14 @@ fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium,
 
 @Composable
 fun Action(title: String, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick, Modifier.fillMaxWidth(), enabled, shape = RectangleShape) { Text(title) }
+    Button(
+        onClick = onClick, modifier = Modifier.fillMaxWidth(), enabled = enabled,
+        shape = RoundedCornerShape(24.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+    ) { Text(title) }
 }
 
 @Composable
@@ -69,13 +78,20 @@ fun <T> Choice(title: String, value: T, options: List<T>, enabled: Boolean = tru
 @Composable
 fun StatusMark(status: Status) {
     val color = when (status) {
-        Status.ERROR -> Color(0xFFD64046)
-        Status.PROCESSING -> Color(0xFFF2BE32)
-        Status.READY -> Color(0xFF378751)
+        Status.ERROR -> Color(0xFFE36A6E)
+        Status.PROCESSING -> Color(0xFFF6CF61)
+        Status.READY -> Color(0xFF61A776)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(12.dp).background(color, CircleShape)
-            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+        Box(
+            modifier = Modifier.size(20.dp).background(
+                Brush.radialGradient(listOf(color.copy(alpha = 0.30f), Color.Transparent)),
+                CircleShape
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(Modifier.size(12.dp).background(color, CircleShape))
+        }
         Note(status.title)
     }
 }
@@ -83,8 +99,9 @@ fun StatusMark(status: Status) {
 @Composable
 fun Line(title: String, subtitle: String? = null, trailing: String? = null, onClick: (() -> Unit)? = null) {
     val clickable = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
-    Column(Modifier.fillMaxWidth().then(clickable)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainer).then(clickable)) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
@@ -92,7 +109,6 @@ fun Line(title: String, subtitle: String? = null, trailing: String? = null, onCl
             }
             trailing?.let { Text(it) }
         }
-        HorizontalDivider()
     }
 }
 
