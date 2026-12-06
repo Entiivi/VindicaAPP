@@ -123,7 +123,11 @@ fun VindicaApp(model: VindicaModel) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("VINDICA", style = MaterialTheme.typography.titleLarge, letterSpacing = 3.sp)
-                    if (stack.size > 1) TextButton(onClick = ::back, enabled = !busy || target != "import") { Text(stringResource(R.string.back)) }
+                    if (stack.size > 1) TextButton(
+                        onClick = ::back,
+                        enabled = !busy || target != "import",
+                        colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
+                    ) { Text(stringResource(R.string.back)) }
                     else TextButton(
                         onClick = { push("settings") },
                         colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
