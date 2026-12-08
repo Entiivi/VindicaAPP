@@ -62,6 +62,7 @@ import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Line
 import com.example.vindicaapp.ui.Note
 import com.example.vindicaapp.ui.Screen
+import com.example.vindicaapp.ui.cardFog
 import com.example.vindicaapp.ui.theme.VindicaAPPTheme
 import java.time.Year
 import java.time.YearMonth
@@ -251,33 +252,46 @@ private fun Home(ledger: LedgerState, busy: Boolean, navigate: (String) -> Unit,
         item {
             Column(
                 Modifier.fillMaxWidth()
+                    .padding(top = 4.8.dp)
+                    .cardFog(MaterialTheme.colorScheme.primary, 26.dp)
                     .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(26.dp))
                     .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(11.5.dp)
             ) {
                 Note("Finansų apžvalga")
                 if (!ledger.loading) {
                     Text("Operacijos · ${ledger.entries.size}", style = MaterialTheme.typography.headlineSmall)
                 }
                 Button(
-                    onClick = { navigate("import") }, modifier = Modifier.fillMaxWidth(),
+                    onClick = { navigate("import") },
+                    modifier = Modifier.fillMaxWidth(),
                     enabled = !busy, shape = RoundedCornerShape(24.dp)
                 ) { Text("Importuoti banko išrašą") }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HomeTile(stringResource(R.string.records), "Banko išrašai", Modifier.weight(1f)) { navigate("records") }
-                HomeTile(stringResource(R.string.monthly), "Pajamos ir išlaidos", Modifier.weight(1f)) { navigate("months") }
+            Column(
+                modifier = Modifier.padding(top = 42.6.dp, bottom = 25.dp),
+                verticalArrangement = Arrangement.spacedBy(31.4.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(19.044.dp)) {
+                    HomeTile(stringResource(R.string.records), "Banko išrašai", Modifier.weight(1f)) { navigate("records") }
+                    HomeTile(stringResource(R.string.monthly), "Pajamos ir išlaidos", Modifier.weight(1f)) { navigate("months") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(19.044.dp)) {
+                    HomeTile(stringResource(R.string.annual), "Diagramos ir įžvalgos", Modifier.weight(1f)) { navigate("years") }
+                    HomeTile(stringResource(R.string.archive), "Sesijų kopijos", Modifier.weight(1f)) { navigate("archive") }
+                }
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HomeTile(stringResource(R.string.annual), "Diagramos ir įžvalgos", Modifier.weight(1f)) { navigate("years") }
-                HomeTile(stringResource(R.string.archive), "Sesijų kopijos", Modifier.weight(1f)) { navigate("archive") }
-            }
+            Button(
+                onClick = { confirm = true },
+                modifier = Modifier.fillMaxWidth().padding(top = 11.dp),
+                enabled = ledger.entries.isNotEmpty() && !busy,
+                shape = RoundedCornerShape(24.dp)
+            ) { Text(stringResource(R.string.save_session)) }
         }
-        item { Action(stringResource(R.string.save_session), ledger.entries.isNotEmpty() && !busy) { confirm = true } }
     }
     if (confirm) {
         Confirm("Saugoti sesijos rezultatus", "Bus išsaugotos importuotos operacijos, pradiniai failai ir dabartinės ataskaitos.",
@@ -288,10 +302,11 @@ private fun Home(ledger: LedgerState, busy: Boolean, navigate: (String) -> Unit,
 @Composable
 private fun HomeTile(title: String, detail: String, modifier: Modifier, open: () -> Unit) {
     Surface(
-        onClick = open, modifier = modifier.heightIn(min = 112.dp),
+        onClick = open,
+        modifier = modifier.heightIn(min = 112.dp).cardFog(MaterialTheme.colorScheme.primary, 22.dp),
         shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.9.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Note(detail)
         }

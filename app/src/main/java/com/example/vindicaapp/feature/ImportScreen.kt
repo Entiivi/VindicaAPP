@@ -135,7 +135,7 @@ private fun ImportColumns(state: ImportState, model: VindicaModel, busy: Boolean
     val map = state.mapping
     fun label(index: Int) = if (index < 0) "Nepasirinktas" else "${index + 1}. ${headers[index].take(48)}"
     var showSettings by rememberSaveable(state.draft?.id, state.sheet) { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.6.dp)) {
         if (map.valid && !showSettings) {
             val sums = if (map.amount >= 0) label(map.amount) else "${label(map.debit)} / ${label(map.credit)}"
             Note("Data: ${label(map.date)} · Aprašymas: ${label(map.description)} · Suma: ${sums}")

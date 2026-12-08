@@ -28,10 +28,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.vindicaapp.domain.Entry
 import com.example.vindicaapp.domain.Status
@@ -40,7 +45,7 @@ import com.example.vindicaapp.domain.money
 
 @Composable
 fun Screen(content: LazyListScope.() -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(13.8.dp), content = content)
 }
 
 @Composable
@@ -59,6 +64,18 @@ fun Action(title: String, enabled: Boolean = true, onClick: () -> Unit) {
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         )
     ) { Text(title) }
+}
+
+internal fun Modifier.cardFog(color: Color, radius: Dp): Modifier = drawBehind {
+    for (layer in 4 downTo 1) {
+        val spread = layer.dp.toPx()
+        drawRoundRect(
+            color = color.copy(alpha = 0.035f),
+            topLeft = Offset(-spread, -spread),
+            size = Size(size.width + 2 * spread, size.height + 2 * spread),
+            cornerRadius = CornerRadius(radius.toPx() + spread)
+        )
+    }
 }
 
 @Composable
@@ -82,7 +99,7 @@ fun StatusMark(status: Status) {
         Status.PROCESSING -> Color(0xFFF6CF61)
         Status.READY -> Color(0xFF61A776)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(9.2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier.size(20.dp).background(
                 Brush.radialGradient(listOf(color.copy(alpha = 0.30f), Color.Transparent)),
@@ -101,9 +118,9 @@ fun Line(title: String, subtitle: String? = null, trailing: String? = null, onCl
     val clickable = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
         .background(MaterialTheme.colorScheme.surfaceContainer).then(clickable)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(13.8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.45.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 subtitle?.let { Note(it) }
             }

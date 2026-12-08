@@ -63,7 +63,7 @@ fun Records(state: LedgerState, navigate: (String) -> Unit) {
         if (periods.isNotEmpty()) item { Heading("Laikotarpiai") }
         items(periods, key = { it.toString() }) { month ->
             val issue = periodIssue(state.imports, month.atDay(1), month.atEndOfMonth())
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.9.dp)) {
                 PeriodHeading(monthTitle(month), issue?.status?.let(Status::valueOf) ?: Status.READY)
                 if (issue != null) Action("Žiūrėti būseną") { navigate("batch/${issue.id}") }
                 Action("Koreguoti") { navigate("period/${month}") }
@@ -117,7 +117,7 @@ fun Periods(state: LedgerState, annual: Boolean, navigate: (String) -> Unit) {
             val through = if (annual) start.plusYears(1).minusDays(1) else start.plusMonths(1).minusDays(1)
             val issue = periodIssue(state.imports, start, through)
             val status = issue?.status?.let(Status::valueOf) ?: Status.READY
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.9.dp)) {
                 PeriodHeading(if (annual) key else monthTitle(YearMonth.parse(key)), status)
                 if (issue != null) Action("Žiūrėti būseną") { navigate("batch/${issue.id}") }
                 Action("Peržiūrėti") { navigate(if (annual) "year/${key}" else "month/${key}") }
@@ -130,7 +130,7 @@ fun Periods(state: LedgerState, annual: Boolean, navigate: (String) -> Unit) {
 private fun PeriodHeading(title: String, status: Status) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.weight(1f)) { Heading(title) }

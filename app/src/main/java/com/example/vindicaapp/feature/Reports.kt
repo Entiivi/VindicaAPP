@@ -69,7 +69,7 @@ fun Monthly(title: String, data: List<Report>?, detail: (String, String) -> Unit
         if (data == null) item { Note("Skaičiuojama…") }
         if (data?.isEmpty() == true) item { Note("Šiame laikotarpyje operacijų nėra.") }
         items(data.orEmpty(), key = { it.currency }) { row ->
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.2.dp)) {
                 Heading(row.currency)
                 Line("Grynasis mėnesio pinigų srautas", trailing = money(row.total.net, row.currency))
                 row.balances.forEach { Line("Likutis · ${it.account}", trailing = money(it.amount, row.currency)) }
@@ -110,7 +110,7 @@ fun Annual(year: String, view: String, data: List<Report>?, entries: List<Entry>
         for (row in data.orEmpty()) {
             val label = row.currency
             item(key = "overview-${label}") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(11.5.dp)) {
                     Heading(label)
                     if (view == "chart") {
                         Line("Grynasis metinis pinigų srautas", trailing = money(row.total.net, label))
@@ -195,7 +195,7 @@ private fun CategoryMap(row: Report, selected: String?, select: (String) -> Unit
                     Modifier.fillMaxWidth().heightIn(min = rowHeight)
                         .selectable(active, role = Role.Button, onClick = { select(key) }),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(11.5.dp)
                 ) {
                     Box(
                         Modifier.size(28.dp).background(color, CircleShape)
@@ -215,7 +215,7 @@ private fun CategoryMap(row: Report, selected: String?, select: (String) -> Unit
 private fun MonthBars(row: Report, selected: String?, select: (String) -> Unit) {
     val max = row.months.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
     for (group in listOf(1..6, 7..12)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.45.dp)) {
             for (month in group) {
                 val key = "${row.currency}/month/${month}"
                 val amount = row.months[month] ?: 0L
