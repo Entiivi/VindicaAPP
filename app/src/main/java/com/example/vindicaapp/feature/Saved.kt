@@ -2,7 +2,6 @@ package com.example.vindicaapp.feature
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +15,8 @@ import com.example.vindicaapp.ui.Action
 import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Line
 import com.example.vindicaapp.ui.Note
+import com.example.vindicaapp.ui.Panel
+import com.example.vindicaapp.ui.PrimaryAction
 import com.example.vindicaapp.ui.Screen
 import java.time.Instant
 import java.time.LocalDate
@@ -45,19 +46,20 @@ fun ArchiveDetail(model: VindicaModel, row: SessionRow?, data: Archive?, navigat
         if (data == null) {
             item { Note("Atveriama…") }
         } else {
-            item { Action("Peržiūrėti operacijas") { navigate("savedtransactions", "all") } }
+            item { PrimaryAction("Peržiūrėti operacijas") { navigate("savedtransactions", "all") } }
             item { Heading("Mėnesinės operacijos") }
             items(data.monthly.keys.toList(), key = { "m/${it}" }) { month ->
-                Action(monthTitle(YearMonth.parse(month))) { navigate("savedmonth", month) }
+                Line(monthTitle(YearMonth.parse(month)), onClick = { navigate("savedmonth", month) })
             }
             item { Heading("Metiniai rezultatai") }
             items(data.annual.keys.toList(), key = { "y/${it}" }) { year ->
-                Action(year) { navigate("savedyear", year) }
+                Line(year, onClick = { navigate("savedyear", year) })
             }
             item { Heading("Pradiniai failai") }
             items(data.sources, key = { it.id }) { source ->
-                Column {
-                    Line(source.name, source.detail)
+                Panel {
+                    Heading(source.name)
+                    Note(source.detail)
                     Action("Išsaugoti failo kopiją") {
                         exporting = source.id
                         save.launch(source.name.substringAfterLast('/').substringAfterLast('\\'))

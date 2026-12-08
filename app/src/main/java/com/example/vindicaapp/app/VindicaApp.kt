@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Surface
@@ -37,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.vindicaapp.R
 import com.example.vindicaapp.domain.Entry
@@ -61,9 +59,12 @@ import com.example.vindicaapp.ui.Choice
 import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Line
 import com.example.vindicaapp.ui.Note
+import com.example.vindicaapp.ui.Panel
+import com.example.vindicaapp.ui.PrimaryAction
 import com.example.vindicaapp.ui.Screen
 import com.example.vindicaapp.ui.cardFog
 import com.example.vindicaapp.ui.theme.VindicaAPPTheme
+import com.example.vindicaapp.ui.theme.wordmark
 import java.time.Year
 import java.time.YearMonth
 
@@ -123,7 +124,7 @@ fun VindicaApp(model: VindicaModel) {
             Column(Modifier.fillMaxSize().padding(insets)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("VINDICA", style = MaterialTheme.typography.titleLarge, letterSpacing = 3.sp)
+                    Text("VINDICA", style = MaterialTheme.typography.wordmark)
                     if (stack.size > 1) TextButton(
                         onClick = ::back,
                         enabled = !busy || target != "import",
@@ -193,13 +194,17 @@ fun VindicaApp(model: VindicaModel) {
                             snapshot?.entries.orEmpty().filter { it.day.year.toString() == period })
                         "settings" -> Screen {
                             item { Heading(stringResource(R.string.settings)) }
-                            item { Choice("Tema", theme, Theme.entries, !busy, Theme::title, model::setTheme) }
-                            item { Action("Sąskaitos") { push("accounts") } }
+                            item {
+                                Panel {
+                                    Choice("Tema", theme, Theme.entries, !busy, Theme::title, model::setTheme)
+                                    Action("Sąskaitos") { push("accounts") }
+                                }
+                            }
                         }
                         "accounts" -> Screen {
                             item { Heading("Sąskaitos") }
                             items(ledger.accounts, key = { it.id }) { Line(it.name, it.currency) }
-                            item { Action("Pridėti sąskaitą") { push("account") } }
+                            item { PrimaryAction("Pridėti sąskaitą") { push("account") } }
                         }
                     }
                 }
@@ -262,11 +267,7 @@ private fun Home(ledger: LedgerState, busy: Boolean, navigate: (String) -> Unit,
                 if (!ledger.loading) {
                     Text("Operacijos · ${ledger.entries.size}", style = MaterialTheme.typography.headlineSmall)
                 }
-                Button(
-                    onClick = { navigate("import") },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy, shape = RoundedCornerShape(24.dp)
-                ) { Text("Importuoti banko išrašą") }
+                PrimaryAction("Importuoti banko išrašą", !busy) { navigate("import") }
             }
         }
         item {
@@ -285,12 +286,11 @@ private fun Home(ledger: LedgerState, busy: Boolean, navigate: (String) -> Unit,
             }
         }
         item {
-            Button(
-                onClick = { confirm = true },
-                modifier = Modifier.fillMaxWidth().padding(top = 11.dp),
-                enabled = ledger.entries.isNotEmpty() && !busy,
-                shape = RoundedCornerShape(24.dp)
-            ) { Text(stringResource(R.string.save_session)) }
+            Box(Modifier.padding(top = 11.dp)) {
+                PrimaryAction(stringResource(R.string.save_session), ledger.entries.isNotEmpty() && !busy) {
+                    confirm = true
+                }
+            }
         }
     }
     if (confirm) {

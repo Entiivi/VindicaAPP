@@ -27,6 +27,9 @@ import com.example.vindicaapp.ui.Action
 import com.example.vindicaapp.ui.Choice
 import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Note
+import com.example.vindicaapp.ui.Line
+import com.example.vindicaapp.ui.Panel
+import com.example.vindicaapp.ui.PrimaryAction
 import com.example.vindicaapp.ui.Screen
 import com.example.vindicaapp.ui.StatusMark
 
@@ -38,74 +41,88 @@ fun ImportScreen(model: VindicaModel, accounts: List<Account>, busy: Boolean, ad
     val account = accounts.firstOrNull { it.id == state.account }
     val preview = state.preview
     Screen {
-        item { Heading("1. Pasirinkite banko išrašą") }
-        if (draft == null) item { Note("Pasirinkite CSV arba XLSX failą. Operacijas galėsite peržiūrėti prieš įrašydami.") }
-        item { Action(if (draft == null) "Pasirinkti CSV arba XLSX" else "Pasirinkti kitą failą", !busy) {
-            open.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream",
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-        } }
-        if (busy) {
-            item { LinearProgressIndicator() }
-            item { StatusMark(Status.PROCESSING) }
-        }
-        state.error?.let { error ->
-            item { StatusMark(Status.ERROR) }
-            item { Text(error) }
+        item { Heading("Importuoti banko išrašą") }
+        item(key = "file") {
+            Panel {
+                Heading("1. Pasirinkite banko išrašą")
+                Note(draft?.filename ?: "Pasirinkite CSV arba XLSX failą. Operacijas galėsite peržiūrėti prieš įrašydami.")
+                PrimaryAction(if (draft == null) "Pasirinkti CSV arba XLSX" else "Pasirinkti kitą failą", !busy) {
+                    open.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                }
+                if (busy) {
+                    LinearProgressIndicator()
+                    StatusMark(Status.PROCESSING)
+                }
+                state.error?.let { error ->
+                    StatusMark(Status.ERROR)
+                    Note(error)
+                }
+            }
         }
         if (draft != null) {
-            item { Text(draft.filename) }
-            item { Heading("2. Pasirinkite sąskaitą") }
-            if (accounts.isEmpty()) {
-                item { Note("Dar nėra sąskaitos. Spauskite „Pridėti sąskaitą“ ir nurodykite išrašo valiutą.") }
-            } else if (account == null) {
-                item { Note("Pasirinkite, į kurią sąskaitą įrašyti operacijas.") }
-            }
-            item {
-                Choice("Sąskaita", account?.id ?: -1, listOf(-1L) + accounts.map { it.id }, !busy, { id ->
-                    accounts.firstOrNull { it.id == id }?.let { "${it.name} (${it.currency})" } ?: "Pasirinkti"
-                }, model::chooseAccount)
-            }
-            item { Action("Pridėti sąskaitą", !busy, add) }
-            if (draft.statement.sheets.size > 1) {
-                item {
-                    Choice("Darbalapis", state.sheet, draft.statement.sheets.indices.toList(), !busy, {
-                        draft.statement.sheets[it].name
-                    }, model::chooseSheet)
+            item(key = "account") {
+                Panel {
+                    Heading("2. Pasirinkite sąskaitą")
+                    if (accounts.isEmpty()) {
+                        Note("Dar nėra sąskaitos. Spauskite „Pridėti sąskaitą“ ir nurodykite išrašo valiutą.")
+                    } else {
+                        if (account == null) Note("Pasirinkite, į kurią sąskaitą įrašyti operacijas.")
+                        Choice("Sąskaita", account?.id ?: -1, listOf(-1L) + accounts.map { it.id }, !busy, { id ->
+                            accounts.firstOrNull { it.id == id }?.let { "${it.name} (${it.currency})" } ?: "Pasirinkti"
+                        }, model::chooseAccount)
+                    }
+                    Action("Pridėti sąskaitą", !busy, add)
                 }
             }
-            item { Heading("3. Patikrinkite duomenis") }
-            item { ImportColumns(state, model, busy) }
-            if (!state.mapping.valid) item { Note(mappingHint(state)) }
-            if (!busy && account != null && state.mapping.valid && preview == null) {
-                item { Note("Viskas paruošta peržiūrai. Spauskite „Peržiūrėti operacijas“.") }
+            item(key = "mapping") {
+                Panel {
+                    Heading("3. Patikrinkite duomenis")
+                    if (draft.statement.sheets.size > 1) {
+                        Choice("Darbalapis", state.sheet, draft.statement.sheets.indices.toList(), !busy, {
+                            draft.statement.sheets[it].name
+                        }, model::chooseSheet)
+                    }
+                    ImportColumns(state, model, busy)
+                    if (!state.mapping.valid) Note(mappingHint(state))
+                    if (!busy && account != null && state.mapping.valid && preview == null) {
+                        Note("Viskas paruošta peržiūrai. Spauskite „Peržiūrėti operacijas“.")
+                    }
+                    PrimaryAction("Peržiūrėti operacijas", !busy && account != null && state.mapping.valid, model::preview)
+                }
             }
-            item { Action("Peržiūrėti operacijas", !busy && account != null && state.mapping.valid, model::preview) }
             if (preview != null && account != null) {
                 val count = preview.accepted(state.keep).size
-                item { Heading("Importo peržiūra") }
-                if (preview.repeat || preview.rows.isEmpty() || preview.rows.all { it.duplicate == Duplicate.CONFIRMED }) {
-                    item { StatusMark(Status.ERROR) }
+                item(key = "preview") {
+                    Panel {
+                        Heading("Importo peržiūra")
+                        if (preview.repeat || preview.rows.isEmpty() || preview.rows.all { it.duplicate == Duplicate.CONFIRMED }) {
+                            StatusMark(Status.ERROR)
+                        }
+                        Note("Įrašyti: ${count} · Praleisti pasikartojimai: ${preview.rows.size - count} · Klaidos: ${preview.errors.size}")
+                        if (preview.repeat) Note("Šis failas arba darbalapis jau importuotas į pasirinktą sąskaitą.")
+                        if (count == 0 && !preview.repeat && preview.errors.isNotEmpty()) {
+                            Note("Nėra tinkamų operacijų. Žemiau rasite klaidas. Pataisę nustatymus dar kartą spauskite „Peržiūrėti operacijas“.")
+                        } else if (preview.errors.isNotEmpty()) {
+                            Note("Patvirtinus netinkamos eilutės bus praleistos.")
+                        }
+                        if (!preview.repeat && preview.rows.isNotEmpty() && count == 0) {
+                            Note("Naujos operacijos nerastos. Jei panaši eilutė yra atskira operacija, pažymėkite ją žemiau.")
+                        }
+                        PrimaryAction("Patvirtinti importą", !busy && !preview.repeat && count > 0) { model.commit(done) }
+                    }
                 }
-                item { Note("Įrašyti: ${count} · Praleisti pasikartojimai: ${preview.rows.size - count} · Klaidos: ${preview.errors.size}") }
-                if (preview.repeat) item { Text("Šis failas arba darbalapis jau importuotas į pasirinktą sąskaitą.") }
-                if (count == 0 && !preview.repeat && preview.errors.isNotEmpty()) {
-                    item { Note("Nėra tinkamų operacijų. Žemiau rasite klaidas. Pataisę nustatymus dar kartą spauskite „Peržiūrėti operacijas“.") }
-                } else if (preview.errors.isNotEmpty()) {
-                    item { Note("Patvirtinus netinkamos eilutės bus praleistos.") }
-                }
-                if (!preview.repeat && preview.rows.isNotEmpty() && count == 0) {
-                    item { Note("Naujos operacijos nerastos. Jei panaši eilutė yra atskira operacija, pažymėkite ją žemiau.") }
-                }
-                item { Action("Patvirtinti importą", !busy && !preview.repeat && count > 0) { model.commit(done) } }
-                items(preview.errors, key = { "error-${it.row}" }) { Text("Eilutė ${it.row}: ${it.reason}") }
+                items(preview.errors, key = { "error-${it.row}" }) { Line("Eilutė ${it.row}", it.reason) }
                 items(preview.rows, key = { "row-${it.parsed.row}" }) { reviewed ->
                     val row = reviewed.parsed
-                    Column {
-                        Text("${row.day} · ${row.description} · ${money(row.amount, account.currency)}")
-                        when (reviewed.duplicate) {
-                            Duplicate.NONE -> Unit
-                            Duplicate.CONFIRMED -> Note("Pasikartojanti operacija bus praleista.")
-                            Duplicate.POSSIBLE -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    val amount = money(row.amount, account.currency)
+                    when (reviewed.duplicate) {
+                        Duplicate.NONE -> Line(row.description, row.day.toString(), amount)
+                        Duplicate.CONFIRMED -> Line(row.description, "${row.day} · Pasikartojanti operacija bus praleista.", amount)
+                        Duplicate.POSSIBLE -> Panel {
+                            Text(row.description)
+                            Note("${row.day} · ${amount}")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(row.row in state.keep, { model.keepRow(row.row, it) }, enabled = !busy)
                                 Text("Panaši operacija jau yra. Importuoti ir šią")
                             }
@@ -134,7 +151,7 @@ private fun ImportColumns(state: ImportState, model: VindicaModel, busy: Boolean
     val choices = listOf(-1) + headers.indices
     val map = state.mapping
     fun label(index: Int) = if (index < 0) "Nepasirinktas" else "${index + 1}. ${headers[index].take(48)}"
-    var showSettings by rememberSaveable(state.draft?.id, state.sheet) { mutableStateOf(false) }
+    var showSettings by rememberSaveable(state.draft.id, state.sheet) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.6.dp)) {
         if (map.valid && !showSettings) {
             val sums = if (map.amount >= 0) label(map.amount) else "${label(map.debit)} / ${label(map.credit)}"

@@ -45,8 +45,12 @@ import com.example.vindicaapp.ui.Action
 import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Line
 import com.example.vindicaapp.ui.Note
+import com.example.vindicaapp.ui.Panel
+import com.example.vindicaapp.ui.PrimaryAction
 import com.example.vindicaapp.ui.Screen
 import com.example.vindicaapp.ui.TransactionLine
+import com.example.vindicaapp.ui.theme.amountLarge
+import com.example.vindicaapp.ui.theme.amountMedium
 import java.time.LocalDate
 import java.time.Month
 import java.time.format.TextStyle
@@ -69,14 +73,20 @@ fun Monthly(title: String, data: List<Report>?, detail: (String, String) -> Unit
         if (data == null) item { Note("Skaičiuojama…") }
         if (data?.isEmpty() == true) item { Note("Šiame laikotarpyje operacijų nėra.") }
         items(data.orEmpty(), key = { it.currency }) { row ->
-            Column(verticalArrangement = Arrangement.spacedBy(9.2.dp)) {
-                Heading(row.currency)
-                Line("Grynasis mėnesio pinigų srautas", trailing = money(row.total.net, row.currency))
-                row.balances.forEach { Line("Likutis · ${it.account}", trailing = money(it.amount, row.currency)) }
-                Line("Išlaidos", trailing = money(row.total.expenses, row.currency))
-                Action("Išlaidos · Detaliau") { detail("expenses", row.currency) }
-                Line("Pajamos", trailing = money(row.total.income, row.currency))
-                Action("Pajamos · Detaliau") { detail("income", row.currency) }
+            Column(verticalArrangement = Arrangement.spacedBy(13.8.dp)) {
+                Panel {
+                    Note("Grynasis mėnesio pinigų srautas")
+                    Text(money(row.total.net, row.currency), style = MaterialTheme.typography.amountLarge)
+                    row.balances.forEach { balance ->
+                        Note("Likutis · ${balance.account} · ${money(balance.amount, row.currency)}")
+                    }
+                }
+                Line("Išlaidos", "Detaliau", money(row.total.expenses, row.currency)) {
+                    detail("expenses", row.currency)
+                }
+                Line("Pajamos", "Detaliau", money(row.total.income, row.currency)) {
+                    detail("income", row.currency)
+                }
             }
         }
     }
@@ -86,9 +96,13 @@ fun Monthly(title: String, data: List<Report>?, detail: (String, String) -> Unit
 fun YearMenu(year: String, open: (String) -> Unit) {
     Screen {
         item { Heading(year) }
-        item { Action("Vizualizacija") { open("chart") } }
-        item { Action("Didžiausios išlaidos") { open("spending") } }
-        item { Action("Rekomendacijos") { open("recommendations") } }
+        item {
+            Panel {
+                PrimaryAction("Vizualizacija") { open("chart") }
+                Action("Didžiausios išlaidos") { open("spending") }
+                Action("Rekomendacijos") { open("recommendations") }
+            }
+        }
     }
 }
 
@@ -110,19 +124,27 @@ fun Annual(year: String, view: String, data: List<Report>?, entries: List<Entry>
         for (row in data.orEmpty()) {
             val label = row.currency
             item(key = "overview-${label}") {
-                Column(verticalArrangement = Arrangement.spacedBy(11.5.dp)) {
-                    Heading(label)
+                Column(verticalArrangement = Arrangement.spacedBy(13.8.dp)) {
                     if (view == "chart") {
-                        Line("Grynasis metinis pinigų srautas", trailing = money(row.total.net, label))
-                        if (row.spending.isNotEmpty()) {
-                            Heading("Išlaidos pagal kategorijas")
-                            CategoryMap(row, selection) { selection = it }
+                        Panel {
+                            Note("Grynasis metinis pinigų srautas")
+                            Text(money(row.total.net, label), style = MaterialTheme.typography.amountLarge)
                         }
-                        Heading("Mėnesio išlaidos")
-                        MonthBars(row, selection) { selection = it }
+                        if (row.spending.isNotEmpty()) {
+                            Panel {
+                                Heading("Išlaidos pagal kategorijas")
+                                CategoryMap(row, selection) { selection = it }
+                            }
+                        }
+                        Panel {
+                            Heading("Mėnesio išlaidos")
+                            MonthBars(row, selection) { selection = it }
+                        }
+                    } else {
+                        Heading(label)
+                        if (view == "recommendations") row.recommendations.forEach { Line(it) }
+                        if (view == "spending" && row.spending.isEmpty()) Note("Išlaidų nėra.")
                     }
-                    if (view == "recommendations") row.recommendations.forEach { Line(it) }
-                    if (view == "spending" && row.spending.isEmpty()) Note("Išlaidų nėra.")
                 }
             }
             if (view == "spending") {
@@ -203,7 +225,7 @@ private fun CategoryMap(row: Report, selected: String?, select: (String) -> Unit
                     )
                     Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                         Text(categories[spending.category] ?: categories.getValue("other"))
-                        Text(money(spending.amount, row.currency), style = MaterialTheme.typography.titleMedium)
+                        Text(money(spending.amount, row.currency), style = MaterialTheme.typography.amountMedium)
                     }
                 }
             }

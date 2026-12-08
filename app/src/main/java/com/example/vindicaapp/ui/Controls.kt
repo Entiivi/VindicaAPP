@@ -1,11 +1,13 @@
 package com.example.vindicaapp.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,6 +44,7 @@ import com.example.vindicaapp.domain.Entry
 import com.example.vindicaapp.domain.Status
 import com.example.vindicaapp.domain.categories
 import com.example.vindicaapp.domain.money
+import com.example.vindicaapp.ui.theme.amountMedium
 
 @Composable
 fun Screen(content: LazyListScope.() -> Unit) {
@@ -54,11 +57,38 @@ fun Heading(title: String) = Text(title, style = MaterialTheme.typography.titleL
 @Composable
 fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+private val panelShape = RoundedCornerShape(22.dp)
+private val actionShape = RoundedCornerShape(24.dp)
+
+@Composable
+fun Panel(
+    modifier: Modifier = Modifier,
+    padding: Dp = 18.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val interaction = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
+    Column(
+        modifier.fillMaxWidth().clip(panelShape)
+            .background(MaterialTheme.colorScheme.surfaceContainer).then(interaction).padding(padding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content
+    )
+}
+
+@Composable
+fun PrimaryAction(title: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick, Modifier.fillMaxWidth(), enabled, shape = actionShape) { Text(title) }
+}
+
 @Composable
 fun Action(title: String, enabled: Boolean = true, onClick: () -> Unit) {
     Button(
         onClick = onClick, modifier = Modifier.fillMaxWidth(), enabled = enabled,
-        shape = RoundedCornerShape(24.dp),
+        shape = actionShape,
+        border = BorderStroke(
+            1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.65f else 0.25f)
+        ),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
@@ -115,16 +145,14 @@ fun StatusMark(status: Status) {
 
 @Composable
 fun Line(title: String, subtitle: String? = null, trailing: String? = null, onClick: (() -> Unit)? = null) {
-    val clickable = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainer).then(clickable)) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(13.8.dp),
+    Panel(padding = 14.dp, onClick = onClick) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(13.8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.45.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 subtitle?.let { Note(it) }
             }
-            trailing?.let { Text(it) }
+            trailing?.let { Text(it, style = MaterialTheme.typography.amountMedium) }
         }
     }
 }
