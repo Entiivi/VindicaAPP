@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -44,6 +46,7 @@ import com.example.vindicaapp.domain.report
 import com.example.vindicaapp.ui.Action
 import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Line
+import com.example.vindicaapp.ui.LoadingNotice
 import com.example.vindicaapp.ui.Note
 import com.example.vindicaapp.ui.Panel
 import com.example.vindicaapp.ui.PrimaryAction
@@ -70,7 +73,7 @@ fun liveReport(state: LedgerState, from: LocalDate, through: LocalDate): List<Re
 fun Monthly(title: String, data: List<Report>?, detail: (String, String) -> Unit) {
     Screen {
         item { Heading(title) }
-        if (data == null) item { Note("Skaičiuojama…") }
+        if (data == null) item { LoadingNotice("Skaičiuojama ataskaita…") }
         if (data?.isEmpty() == true) item { Note("Šiame laikotarpyje operacijų nėra.") }
         items(data.orEmpty(), key = { it.currency }) { row ->
             Column(verticalArrangement = Arrangement.spacedBy(13.8.dp)) {
@@ -116,7 +119,7 @@ fun Annual(year: String, view: String, data: List<Report>?, entries: List<Entry>
     }
     Screen {
         item { Heading("${title} · ${year}") }
-        if (data == null) item { Note("Skaičiuojama…") }
+        if (data == null) item { LoadingNotice("Skaičiuojama ataskaita…") }
         if (data?.isEmpty() == true) item { Note("Šiame laikotarpyje operacijų nėra.") }
         if (view == "recommendations" && data?.all { it.recommendations.isEmpty() } == true) {
             item { Note("Rekomendacijoms reikia bent dviejų mėnesių operacijų.") }
@@ -133,16 +136,23 @@ fun Annual(year: String, view: String, data: List<Report>?, entries: List<Entry>
                         if (row.spending.isNotEmpty()) {
                             Panel {
                                 Heading("Išlaidos pagal kategorijas")
+                                Note("Pasirinkite kategoriją, kad po diagramomis matytumėte jos operacijas.")
                                 CategoryMap(row, selection) { selection = it }
                             }
                         }
                         Panel {
                             Heading("Mėnesio išlaidos")
+                            Note("Pasirinkite mėnesį, kad po diagrama matytumėte jo operacijas.")
                             MonthBars(row, selection) { selection = it }
                         }
                     } else {
                         Heading(label)
-                        if (view == "recommendations") row.recommendations.forEach { Line(it) }
+                        if (view == "recommendations") {
+                            if (row.recommendations.isNotEmpty() && row.spending.firstOrNull()?.category == "other") {
+                                Note("„Be kategorijos“ žymi operacijas, kurioms dar nepriskirta kategorija. Kategoriją galite parinkti atvėrę operaciją skiltyje „Įrašai“.")
+                            }
+                            row.recommendations.forEach { Line(it) }
+                        }
                         if (view == "spending" && row.spending.isEmpty()) Note("Išlaidų nėra.")
                     }
                 }
@@ -236,25 +246,42 @@ private fun CategoryMap(row: Report, selected: String?, select: (String) -> Unit
 @Composable
 private fun MonthBars(row: Report, selected: String?, select: (String) -> Unit) {
     val max = row.months.values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
-    for (group in listOf(1..6, 7..12)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.45.dp)) {
-            for (month in group) {
-                val key = "${row.currency}/month/${month}"
-                val amount = row.months[month] ?: 0L
-                val label = "${monthName(month)} · ${money(amount, row.currency)}"
-                val active = key == selected
-                Column(
-                    Modifier.weight(1f)
-                        .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
-                        .semantics { contentDescription = label }
-                        .selectable(active, role = Role.Button, onClick = { select(key) }).padding(4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(Modifier.height(55.dp).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                        val fraction = (amount.toFloat() / max).coerceIn(0f, 1f)
-                        Box(Modifier.fillMaxWidth(0.65f).height((2 + 53 * fraction).dp).background(MaterialTheme.colorScheme.primary))
+    val scheme = MaterialTheme.colorScheme
+    val gap = 4.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = ((maxWidth + gap) / (48.dp + gap)).toInt().coerceIn(1, 6)
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (group in (1..12).chunked(columns)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (month in group) {
+                        val key = "${row.currency}/month/${month}"
+                        val amount = row.months[month] ?: 0L
+                        val label = "${monthName(month)} · ${money(amount, row.currency)}"
+                        val active = key == selected
+                        val foreground = if (active) scheme.onPrimaryContainer else scheme.onSurface
+                        Column(
+                            Modifier.weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (active) scheme.primaryContainer else scheme.surface)
+                                .semantics { contentDescription = label }
+                                .selectable(active, role = Role.Button, onClick = { select(key) })
+                                .padding(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(Modifier.height(55.dp).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                                val fraction = (amount.toFloat() / max).coerceIn(0f, 1f)
+                                val barColor = if (active) foreground else scheme.primary
+                                val outline = if (active) foreground else scheme.onSurfaceVariant
+                                Box(
+                                    Modifier.fillMaxWidth(0.65f).height((2 + 53 * fraction).dp)
+                                        .background(barColor)
+                                        .border(1.dp, outline)
+                                )
+                            }
+                            Text(month.toString(), color = foreground, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
-                    Text(month.toString(), style = MaterialTheme.typography.labelSmall)
+                    repeat(columns - group.size) { Box(Modifier.weight(1f)) }
                 }
             }
         }

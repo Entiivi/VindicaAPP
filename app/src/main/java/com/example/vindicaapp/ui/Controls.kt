@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +40,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.vindicaapp.domain.Entry
@@ -47,12 +54,25 @@ import com.example.vindicaapp.domain.money
 import com.example.vindicaapp.ui.theme.amountMedium
 
 @Composable
-fun Screen(content: LazyListScope.() -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(13.8.dp), content = content)
+fun Screen(state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+    LazyColumn(state = state, contentPadding = PaddingValues(24.dp),
+        verticalArrangement = Arrangement.spacedBy(13.8.dp), content = content)
 }
 
 @Composable
-fun Heading(title: String) = Text(title, style = MaterialTheme.typography.titleLarge)
+fun Heading(title: String) =
+    Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+
+@Composable
+fun LoadingNotice(message: String) {
+    Column(
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Note(message)
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
 
 @Composable
 fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

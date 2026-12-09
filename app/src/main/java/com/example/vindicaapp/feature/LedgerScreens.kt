@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,9 +33,12 @@ import com.example.vindicaapp.domain.Status
 import com.example.vindicaapp.domain.categories
 import com.example.vindicaapp.domain.currencyScale
 import com.example.vindicaapp.domain.lt
+import com.example.vindicaapp.domain.minorUnits
+import com.example.vindicaapp.domain.safely
 import com.example.vindicaapp.ui.Action
 import com.example.vindicaapp.ui.Choice
 import com.example.vindicaapp.ui.Heading
+import com.example.vindicaapp.ui.LoadingNotice
 import com.example.vindicaapp.ui.Note
 import com.example.vindicaapp.ui.Panel
 import com.example.vindicaapp.ui.PrimaryAction
@@ -46,6 +50,7 @@ import java.time.LocalDate
 import java.time.Year
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 fun monthTitle(month: YearMonth): String = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", lt))
 
@@ -68,6 +73,7 @@ fun Records(state: LedgerState, navigate: (String) -> Unit) {
                 PeriodHeading(row.name, Status.valueOf(row.status))
             }
         }
+        if (state.loading) item { LoadingNotice("Įkeliami įrašai…") }
         if (periods.isNotEmpty()) item { Heading("Laikotarpiai") }
         items(periods, key = { it.toString() }) { month ->
             val issue = periodIssue(state.imports, month.atDay(1), month.atEndOfMonth())
@@ -84,6 +90,7 @@ fun Records(state: LedgerState, navigate: (String) -> Unit) {
 fun Batch(row: ImportRow?, entries: List<Entry>, busy: Boolean, pickAgain: () -> Unit,
           edit: (Long) -> Unit, delete: () -> Unit) {
     var confirm by rememberSaveable(row?.id) { mutableStateOf(false) }
+    var query by rememberSaveable(row?.id) { mutableStateOf("") }
     if (confirm && row != null) {
         AlertDialog(
             onDismissRequest = { confirm = false },
@@ -108,8 +115,10 @@ fun Batch(row: ImportRow?, entries: List<Entry>, busy: Boolean, pickAgain: () ->
                     Action("Ištrinti importą", !busy) { confirm = true }
                 }
             }
-            if (status == Status.READY) items(entries.filter { it.batch == row.id }, key = { it.id }) { entry ->
-                TransactionLine(entry) { edit(entry.id) }
+            if (status == Status.READY) {
+                val matches = matchingEntries(entries.filter { it.batch == row.id }, query)
+                item { EntrySearch(query, matches.size) { query = it } }
+                items(matches, key = { it.id }) { entry -> TransactionLine(entry) { edit(entry.id) } }
             }
         }
     }
@@ -122,7 +131,8 @@ fun Periods(state: LedgerState, annual: Boolean, navigate: (String) -> Unit) {
     }.distinct().sortedDescending()
     Screen {
         item { Heading(if (annual) "Metiniai rezultatai" else "Mėnesinės operacijos") }
-        if (keys.isEmpty() && !state.loading) item { Note("Importuokite banko išrašą skiltyje „Įrašai“.") }
+        if (state.loading) item { LoadingNotice("Įkeliami laikotarpiai…") }
+        else if (keys.isEmpty()) item { Note("Importuokite banko išrašą skiltyje „Įrašai“.") }
         items(keys, key = { it }) { key ->
             val start = if (annual) Year.parse(key).atDay(1) else YearMonth.parse(key).atDay(1)
             val through = if (annual) start.plusYears(1).minusDays(1) else start.plusMonths(1).minusDays(1)
@@ -163,35 +173,64 @@ private fun overlaps(row: ImportRow, from: LocalDate, through: LocalDate): Boole
 
 @Composable
 fun Entries(title: String, entries: List<Entry>, edit: ((Long) -> Unit)? = null) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val matches = matchingEntries(entries, query)
     Screen {
         item { Heading(title) }
         if (entries.isEmpty()) item { Note("Šiame laikotarpyje operacijų nėra.") }
-        items(entries, key = { it.id }) { entry ->
+        else item { EntrySearch(query, matches.size) { query = it } }
+        items(matches, key = { it.id }) { entry ->
             TransactionLine(entry, edit?.let { callback -> { callback(entry.id) } })
         }
     }
 }
 
+private fun matchingEntries(entries: List<Entry>, query: String): List<Entry> {
+    val term = query.trim()
+    if (term.isEmpty()) return entries
+    return entries.filter { entry ->
+        entry.description.contains(term, ignoreCase = true) ||
+            categories[entry.category].orEmpty().contains(term, ignoreCase = true) ||
+            entry.day.toString().contains(term)
+    }
+}
+
 @Composable
-fun Edit(model: VindicaModel, entry: Entry?, busy: Boolean, done: () -> Unit) {
+private fun EntrySearch(query: String, resultCount: Int, change: (String) -> Unit) {
+    Panel {
+        Field("Ieškoti operacijų", query, busy = false, change = change)
+        if (query.isNotBlank()) {
+            Note(if (resultCount == 0) "Atitinkančių operacijų nėra." else "Rasta operacijų: ${resultCount}")
+            Action("Išvalyti paiešką") { change("") }
+        }
+    }
+}
+
+@Composable
+fun Edit(model: VindicaModel, entry: Entry?, busy: Boolean, done: () -> Unit, dirty: (Boolean) -> Unit) {
     if (entry == null) {
         Screen { item { Note("Operacija nerasta.") } }
         return
     }
+    val originalAmount = BigDecimal.valueOf(entry.amount, currencyScale(entry.currency))
+        .toPlainString().replace('.', ',')
     var description by rememberSaveable(entry.id) { mutableStateOf(entry.description) }
-    var amount by rememberSaveable(entry.id) {
-        mutableStateOf(BigDecimal.valueOf(entry.amount, currencyScale(entry.currency)).toPlainString().replace('.', ','))
-    }
+    var amount by rememberSaveable(entry.id) { mutableStateOf(originalAmount) }
     var kind by rememberSaveable(entry.id) { mutableStateOf(entry.kind.name) }
     var category by rememberSaveable(entry.id) { mutableStateOf(entry.category) }
     var remember by rememberSaveable(entry.id) { mutableStateOf(false) }
+    val amountError = amountError(amount, entry.currency, allowZero = false)
+    SideEffect {
+        dirty(description != entry.description || amount != originalAmount ||
+            kind != entry.kind.name || category != entry.category || remember)
+    }
     Screen {
         item { Heading("Koreguoti operaciją") }
         item {
             Panel {
                 Note(entry.day.toString())
                 Field("Aprašymas", description, busy) { description = it }
-                Field("Suma (${entry.currency})", amount, busy, KeyboardType.Decimal) { amount = it }
+                Field("Suma (${entry.currency})", amount, busy, KeyboardType.Decimal, amountError) { amount = it }
                 Choice("Operacija", Kind.valueOf(kind), Kind.entries, !busy, Kind::title) { kind = it.name }
                 Choice("Kategorija", category, categories.keys.toList(), !busy, { categories[it].orEmpty() }) {
                     category = it
@@ -200,7 +239,7 @@ fun Edit(model: VindicaModel, entry: Entry?, busy: Boolean, done: () -> Unit) {
                     Checkbox(remember, { remember = it }, enabled = !busy)
                     Text("Taikyti šią kategoriją esamoms ir būsimoms to paties gavėjo operacijoms")
                 }
-                PrimaryAction("Įrašyti", description.isNotBlank() && amount.isNotBlank() && !busy) {
+                PrimaryAction("Įrašyti", description.isNotBlank() && amount.isNotBlank() && amountError == null && !busy) {
                     model.edit(entry, description, amount, Kind.valueOf(kind), category, remember, done)
                 }
             }
@@ -209,21 +248,35 @@ fun Edit(model: VindicaModel, entry: Entry?, busy: Boolean, done: () -> Unit) {
 }
 
 @Composable
-fun AddAccount(model: VindicaModel, busy: Boolean, done: () -> Unit) {
+fun AddAccount(model: VindicaModel, busy: Boolean, done: () -> Unit, dirty: (Boolean) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var currency by rememberSaveable { mutableStateOf("EUR") }
     var opening by rememberSaveable { mutableStateOf("") }
     var date by rememberSaveable { mutableStateOf("") }
+    val unit = currency.trim().uppercase(Locale.ROOT)
+    val unitValid = unit.length == 3 && safely { currencyScale(unit) }.isSuccess
+    val dateError = when {
+        date.isBlank() && opening.isNotBlank() -> "Įveskite pradinio likučio datą."
+        date.isNotBlank() && safely { LocalDate.parse(date) }.isFailure -> "Įveskite datą formatu YYYY-MM-DD."
+        else -> null
+    }
+    val openingError = when {
+        opening.isBlank() && date.isNotBlank() -> "Įveskite pradinį likutį."
+        unitValid -> amountError(opening, unit, allowZero = true)
+        else -> null
+    }
+    SideEffect { dirty(name.isNotEmpty() || currency != "EUR" || opening.isNotEmpty() || date.isNotEmpty()) }
     Screen {
         item { Heading("Pridėti sąskaitą") }
         item {
             Panel {
                 Field("Pavadinimas", name, busy) { name = it }
-                Field("Valiutos kodas", currency, busy) { currency = it.take(3) }
-                Field("Pradinis likutis (nebūtina)", opening, busy, KeyboardType.Decimal) { opening = it }
-                Field("Pradinio likučio data (YYYY-MM-DD)", date, busy) { date = it }
+                Field("Valiutos kodas", currency, busy,
+                    error = if (unitValid) null else "Įveskite valiutos kodą, pvz., EUR.") { currency = it.take(3) }
+                Field("Pradinis likutis (nebūtina)", opening, busy, KeyboardType.Decimal, openingError) { opening = it }
+                Field("Pradinio likučio data (YYYY-MM-DD)", date, busy, error = dateError) { date = it }
                 Note("Likutį nurodykite dienos pradžiai ir importuokite visas operacijas nuo tos datos.")
-                PrimaryAction("Įrašyti", !busy && name.isNotBlank()) {
+                PrimaryAction("Įrašyti", !busy && name.isNotBlank() && unitValid && openingError == null && dateError == null) {
                     model.addAccount(name, currency, opening, date, done)
                 }
             }
@@ -233,10 +286,23 @@ fun AddAccount(model: VindicaModel, busy: Boolean, done: () -> Unit) {
 
 @Composable
 private fun Field(title: String, value: String, busy: Boolean, keyboard: KeyboardType = KeyboardType.Text,
-                  change: (String) -> Unit) {
+                  error: String? = null, change: (String) -> Unit) {
     val surface = MaterialTheme.colorScheme.surface
     OutlinedTextField(value, change, Modifier.fillMaxWidth(), label = { Text(title) }, enabled = !busy,
-        shape = RoundedCornerShape(16.dp),
-        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = surface, unfocusedContainerColor = surface),
+        shape = RoundedCornerShape(16.dp), isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = surface,
+            unfocusedContainerColor = surface,
+            focusedLabelColor = MaterialTheme.colorScheme.onSurface,
+            focusedBorderColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
         singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = keyboard))
+}
+
+private fun amountError(value: String, currency: String, allowZero: Boolean): String? {
+    if (value.isBlank()) return null
+    val amount = safely { minorUnits(value, ',' in value, currency) }.getOrNull()
+        ?: return "Patikrinkite sumą. Pavyzdys: 12,50."
+    return if (amount == 0L && !allowZero) "Operacijos suma turi skirtis nuo nulio." else null
 }

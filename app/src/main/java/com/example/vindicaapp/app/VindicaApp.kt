@@ -5,6 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +64,7 @@ import com.example.vindicaapp.ui.Action
 import com.example.vindicaapp.ui.Choice
 import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Line
+import com.example.vindicaapp.ui.LoadingNotice
 import com.example.vindicaapp.ui.Note
 import com.example.vindicaapp.ui.Panel
 import com.example.vindicaapp.ui.PrimaryAction
@@ -69,18 +76,21 @@ import java.time.Year
 import java.time.YearMonth
 
 @Composable
-fun VindicaApp(model: VindicaModel) {
+fun VindicaApp(model: VindicaModel, onDarkThemeChanged: (Boolean) -> Unit) {
     val ledger by model.ledger.collectAsStateWithLifecycle()
     val theme by model.theme.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val archive by model.archive.collectAsStateWithLifecycle()
+    val archiveError by model.archiveError.collectAsStateWithLifecycle()
     val importer by model.importer.collectAsStateWithLifecycle()
     var stack by rememberSaveable { mutableStateOf(arrayListOf("home")) }
     var cancelImport by rememberSaveable { mutableStateOf(false) }
     val screenState = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     val route = stack.last()
+    var formDirty by remember(route) { mutableStateOf(false) }
+    var discardForm by rememberSaveable(route) { mutableStateOf(false) }
     val parts = route.split('/')
     val target = parts.first()
     val key = parts.getOrElse(1) { "" }
@@ -98,9 +108,11 @@ fun VindicaApp(model: VindicaModel) {
         }
     }
     fun back() {
-        if (target != "import") pop()
-        else if (!busy) {
-            if (importer.draft != null) cancelImport = true else pop()
+        if (busy) return
+        when {
+            target == "import" && importer.draft != null -> cancelImport = true
+            formDirty -> discardForm = true
+            else -> pop()
         }
     }
     fun edit(id: Long) = push("entry/${id}")
@@ -119,15 +131,16 @@ fun VindicaApp(model: VindicaModel) {
         Theme.LIGHT -> false
         Theme.DARK -> true
     }
+    LaunchedEffect(dark) { onDarkThemeChanged(dark) }
     VindicaAPPTheme(darkTheme = dark) {
-        Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { insets ->
-            Column(Modifier.fillMaxSize().padding(insets)) {
+        Scaffold(contentWindowInsets = WindowInsets.safeDrawing, snackbarHost = { SnackbarHost(snackbar) }) { insets ->
+            Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("VINDICA", style = MaterialTheme.typography.wordmark)
                     if (stack.size > 1) TextButton(
                         onClick = ::back,
-                        enabled = !busy || target != "import",
+                        enabled = !busy,
                         colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
                     ) { Text(stringResource(R.string.back)) }
                     else TextButton(
@@ -137,7 +150,19 @@ fun VindicaApp(model: VindicaModel) {
                 }
                 HorizontalDivider()
                 screenState.SaveableStateProvider(route) {
-                    when (target) {
+                    if (sessionId != null && archiveError == sessionId) {
+                        Screen {
+                            item {
+                                Panel {
+                                    Heading("Nepavyko atverti sesijos")
+                                    Note("Bandykite dar kartą arba grįžkite į išsaugotų įrašų sąrašą.")
+                                    PrimaryAction("Bandyti dar kartą") { model.loadArchive(sessionId) }
+                                }
+                            }
+                        }
+                    } else if (sessionId != null && snapshot == null && target != "saved") {
+                        Screen { item { LoadingNotice("Atveriama išsaugota sesija…") } }
+                    } else when (target) {
                         "home" -> Home(ledger, busy, ::push) {
                             model.save { push("saved/${it}") }
                         }
@@ -146,7 +171,7 @@ fun VindicaApp(model: VindicaModel) {
                             pop()
                             push("batch/${it}")
                         }
-                        "account" -> AddAccount(model, busy, ::pop)
+                        "account" -> AddAccount(model, busy, ::pop) { formDirty = it }
                         "batch" -> Batch(
                             ledger.imports.firstOrNull { it.id == key }, ledger.entries, busy,
                             pickAgain = { push("import") }, edit = ::edit,
@@ -156,7 +181,9 @@ fun VindicaApp(model: VindicaModel) {
                             val month = YearMonth.parse(key)
                             Entries(monthTitle(month), ledger.entries.filter { YearMonth.from(it.day) == month }, ::edit)
                         }
-                        "entry" -> Edit(model, ledger.entries.firstOrNull { it.id == key.toLongOrNull() }, busy, ::pop)
+                        "entry" -> Edit(model, ledger.entries.firstOrNull { it.id == key.toLongOrNull() }, busy, ::pop) {
+                            formDirty = it
+                        }
                         "months" -> Periods(ledger, false, ::push)
                         "years" -> Periods(ledger, true, ::push)
                         "month" -> {
@@ -180,7 +207,7 @@ fun VindicaApp(model: VindicaModel) {
                                     filtered.entries.filter { it.day.year == year.value })
                             }
                         }
-                        "archive" -> ArchiveIndex(ledger.sessions) { push("saved/${it}") }
+                        "archive" -> ArchiveIndex(ledger.sessions, ledger.loading) { push("saved/${it}") }
                         "saved" -> ArchiveDetail(model, ledger.sessions.firstOrNull { it.id == sessionId }, snapshot) { section, date ->
                             push("${section}/${key}/${date}")
                         }
@@ -198,9 +225,11 @@ fun VindicaApp(model: VindicaModel) {
                                 Panel {
                                     Choice("Tema", theme, Theme.entries, !busy, Theme::title, model::setTheme)
                                     Action("Sąskaitos") { push("accounts") }
+                                    Action("Naudojimo pagalba") { push("help") }
                                 }
                             }
                         }
+                        "help" -> Help()
                         "accounts" -> Screen {
                             item { Heading("Sąskaitos") }
                             items(ledger.accounts, key = { it.id }) { Line(it.name, it.currency) }
@@ -209,6 +238,10 @@ fun VindicaApp(model: VindicaModel) {
                     }
                 }
             }
+        }
+        if (discardForm) {
+            Confirm("Atmesti pakeitimus?", "Neįrašyti pakeitimai bus prarasti.", "Atmesti", "Tęsti redagavimą",
+                dismiss = { discardForm = false }, accept = { discardForm = false; pop() })
         }
         if (cancelImport) {
             Confirm("Atšaukti importą?", "Nepatvirtintos operacijos nebus išsaugotos.", "Atšaukti importą", "Tęsti",
@@ -264,7 +297,9 @@ private fun Home(ledger: LedgerState, busy: Boolean, navigate: (String) -> Unit,
                 verticalArrangement = Arrangement.spacedBy(11.5.dp)
             ) {
                 Note("Finansų apžvalga")
-                if (!ledger.loading) {
+                if (ledger.loading) {
+                    LoadingNotice("Įkeliami įrašai…")
+                } else {
                     Text("Operacijos · ${ledger.entries.size}", style = MaterialTheme.typography.headlineSmall)
                 }
                 PrimaryAction("Importuoti banko išrašą", !busy) { navigate("import") }
@@ -275,18 +310,21 @@ private fun Home(ledger: LedgerState, busy: Boolean, navigate: (String) -> Unit,
                 modifier = Modifier.padding(top = 42.6.dp, bottom = 25.dp),
                 verticalArrangement = Arrangement.spacedBy(31.4.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(19.044.dp)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(19.044.dp)) {
                     HomeTile(stringResource(R.string.records), "Banko išrašai", Modifier.weight(1f)) { navigate("records") }
                     HomeTile(stringResource(R.string.monthly), "Pajamos ir išlaidos", Modifier.weight(1f)) { navigate("months") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(19.044.dp)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(19.044.dp)) {
                     HomeTile(stringResource(R.string.annual), "Diagramos ir įžvalgos", Modifier.weight(1f)) { navigate("years") }
                     HomeTile(stringResource(R.string.archive), "Sesijų kopijos", Modifier.weight(1f)) { navigate("archive") }
                 }
             }
         }
         item {
-            Box(Modifier.padding(top = 11.dp)) {
+            Column(Modifier.padding(top = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!ledger.loading && ledger.entries.isEmpty()) {
+                    Note("Sesiją galėsite išsaugoti, kai importuosite operacijas.")
+                }
                 PrimaryAction(stringResource(R.string.save_session), ledger.entries.isNotEmpty() && !busy) {
                     confirm = true
                 }
@@ -303,12 +341,29 @@ private fun Home(ledger: LedgerState, busy: Boolean, navigate: (String) -> Unit,
 private fun HomeTile(title: String, detail: String, modifier: Modifier, open: () -> Unit) {
     Surface(
         onClick = open,
-        modifier = modifier.heightIn(min = 112.dp).cardFog(MaterialTheme.colorScheme.primary, 22.dp),
+        modifier = modifier.heightIn(min = 112.dp).fillMaxHeight().cardFog(MaterialTheme.colorScheme.primary, 22.dp),
         shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.9.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Note(detail)
+        }
+    }
+}
+
+@Composable
+private fun Help() {
+    Screen {
+        item { Heading("Naudojimo pagalba") }
+        item {
+            Panel {
+                Heading("Banko išrašai")
+                Note("Pasirinkite CSV arba XLSX failą. Pasirinkę sąskaitą patikrinkite stulpelius ir peržiūrėkite operacijas prieš patvirtindami importą.")
+                Heading("Ataskaitos")
+                Note("Mėnesio ataskaitoje atverkite pajamas ar išlaidas. Metinėje vizualizacijoje pasirinkite kategoriją arba mėnesį, kad pamatytumėte operacijas.")
+                Heading("Išsaugotos sesijos")
+                Note("Išsaugota sesija yra eksportuojamų išrašų ir tuo metu sugeneruotų ataskaitų kopija. Vėlesni operacijų pakeitimai jos neatnaujina.")
+            }
         }
     }
 }

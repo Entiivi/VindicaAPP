@@ -14,6 +14,7 @@ import com.example.vindicaapp.data.SessionRow
 import com.example.vindicaapp.ui.Action
 import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Line
+import com.example.vindicaapp.ui.LoadingNotice
 import com.example.vindicaapp.ui.Note
 import com.example.vindicaapp.ui.Panel
 import com.example.vindicaapp.ui.PrimaryAction
@@ -25,10 +26,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun ArchiveIndex(rows: List<SessionRow>, open: (Long) -> Unit) {
+fun ArchiveIndex(rows: List<SessionRow>, loading: Boolean, open: (Long) -> Unit) {
     Screen {
         item { Heading("Išsaugoti įrašai") }
-        if (rows.isEmpty()) item { Note("Išsaugotos sesijos bus rodomos čia.") }
+        if (loading) item { LoadingNotice("Įkeliamos išsaugotos sesijos…") }
+        else if (rows.isEmpty()) item { Note("Išsaugokite sesiją pradiniame lange. Ataskaitų kopija bus rodoma čia.") }
         items(rows, key = { it.id }) { row -> Line(savedDate(row), savedPeriod(row)) { open(row.id) } }
     }
 }
@@ -44,7 +46,7 @@ fun ArchiveDetail(model: VindicaModel, row: SessionRow?, data: Archive?, navigat
         item { Heading("Išsaugota sesija") }
         if (row != null) item { Line(savedDate(row), savedPeriod(row)) }
         if (data == null) {
-            item { Note("Atveriama…") }
+            item { LoadingNotice("Atveriama išsaugota sesija…") }
         } else {
             item { PrimaryAction("Peržiūrėti operacijas") { navigate("savedtransactions", "all") } }
             item { Heading("Mėnesinės operacijos") }

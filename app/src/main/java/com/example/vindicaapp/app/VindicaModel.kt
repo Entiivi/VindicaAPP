@@ -64,6 +64,8 @@ class VindicaModel(private val context: Context, private val repository: LedgerR
     val importer = import.asStateFlow()
     private val openedArchive = MutableStateFlow<Pair<Long, Archive>?>(null)
     val archive = openedArchive.asStateFlow()
+    private val failedArchive = MutableStateFlow<Long?>(null)
+    val archiveError = failedArchive.asStateFlow()
     private val init = viewModelScope.launch {
         safely { repository.initialize() }.onFailure { notice.value = "Nepavyko paruošti duomenų bazės." }
     }
@@ -167,9 +169,10 @@ class VindicaModel(private val context: Context, private val repository: LedgerR
     fun loadArchive(id: Long) {
         if (archive.value?.first == id) return
         viewModelScope.launch {
-            safely { repository.archive(id) }.onSuccess { openedArchive.value = id to it }.onFailure {
-                notice.value = "Nepavyko atverti sesijos."
-            }
+            if (failedArchive.value == id) failedArchive.value = null
+            safely { repository.archive(id) }
+                .onSuccess { openedArchive.value = id to it }
+                .onFailure { failedArchive.value = id }
         }
     }
 

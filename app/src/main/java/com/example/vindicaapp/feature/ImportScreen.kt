@@ -6,15 +6,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.vindicaapp.app.ImportState
@@ -28,10 +34,12 @@ import com.example.vindicaapp.ui.Choice
 import com.example.vindicaapp.ui.Heading
 import com.example.vindicaapp.ui.Note
 import com.example.vindicaapp.ui.Line
+import com.example.vindicaapp.ui.LoadingNotice
 import com.example.vindicaapp.ui.Panel
 import com.example.vindicaapp.ui.PrimaryAction
 import com.example.vindicaapp.ui.Screen
 import com.example.vindicaapp.ui.StatusMark
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun ImportScreen(model: VindicaModel, accounts: List<Account>, busy: Boolean, add: () -> Unit, done: (String) -> Unit) {
@@ -40,7 +48,18 @@ fun ImportScreen(model: VindicaModel, accounts: List<Account>, busy: Boolean, ad
     val draft = state.draft
     val account = accounts.firstOrNull { it.id == state.account }
     val preview = state.preview
-    Screen {
+    val list = rememberLazyListState()
+    var jumpToPreview by rememberSaveable { mutableStateOf(false) }
+    // The preview follows the screen title and the three import steps.
+    val previewIndex = 4
+    LaunchedEffect(preview, jumpToPreview) {
+        if (preview != null && account != null && jumpToPreview) {
+            snapshotFlow { list.layoutInfo.totalItemsCount }.first { it > previewIndex }
+            list.animateScrollToItem(previewIndex)
+            jumpToPreview = false
+        }
+    }
+    Screen(state = list) {
         item { Heading("Importuoti banko išrašą") }
         item(key = "file") {
             Panel {
@@ -51,8 +70,7 @@ fun ImportScreen(model: VindicaModel, accounts: List<Account>, busy: Boolean, ad
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 }
                 if (busy) {
-                    LinearProgressIndicator()
-                    StatusMark(Status.PROCESSING)
+                    LoadingNotice("Apdorojamas banko išrašas…")
                 }
                 state.error?.let { error ->
                     StatusMark(Status.ERROR)
@@ -88,7 +106,10 @@ fun ImportScreen(model: VindicaModel, accounts: List<Account>, busy: Boolean, ad
                     if (!busy && account != null && state.mapping.valid && preview == null) {
                         Note("Viskas paruošta peržiūrai. Spauskite „Peržiūrėti operacijas“.")
                     }
-                    PrimaryAction("Peržiūrėti operacijas", !busy && account != null && state.mapping.valid, model::preview)
+                    PrimaryAction("Peržiūrėti operacijas", !busy && account != null && state.mapping.valid) {
+                        jumpToPreview = true
+                        model.preview()
+                    }
                 }
             }
             if (preview != null && account != null) {
@@ -99,7 +120,10 @@ fun ImportScreen(model: VindicaModel, accounts: List<Account>, busy: Boolean, ad
                         if (preview.repeat || preview.rows.isEmpty() || preview.rows.all { it.duplicate == Duplicate.CONFIRMED }) {
                             StatusMark(Status.ERROR)
                         }
-                        Note("Įrašyti: ${count} · Praleisti pasikartojimai: ${preview.rows.size - count} · Klaidos: ${preview.errors.size}")
+                        Text(
+                            "Įrašyti: ${count} · Praleisti pasikartojimai: ${preview.rows.size - count} · Klaidos: ${preview.errors.size}",
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
                         if (preview.repeat) Note("Šis failas arba darbalapis jau importuotas į pasirinktą sąskaitą.")
                         if (count == 0 && !preview.repeat && preview.errors.isNotEmpty()) {
                             Note("Nėra tinkamų operacijų. Žemiau rasite klaidas. Pataisę nustatymus dar kartą spauskite „Peržiūrėti operacijas“.")
